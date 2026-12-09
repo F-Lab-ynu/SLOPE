@@ -2093,3 +2093,14 @@ body.stkdrag,body.stkdrag *{user-select:none !important;-webkit-user-select:none
 /* 外部サイトの追加：パソコンは一覧の上、スマホは右下に浮いた＋ */
 #sitefab{display:none}
 @media (max-width:760px){ #sitefab{display:flex} .p2tb .sitebar{display:none} }
+
+/* 外部サイト：確定（公開）の状態 */
+.srst{flex:none;height:20px;padding:0 7px;border-radius:10px;background:#F3F4F6;color:var(--muted);font-size:11px;font-weight:600;line-height:20px}
+.srst.dirty{background:#FEF3C7;color:#92400E}
+.sitefl{display:flex;gap:8px}
+.sitepub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.sitest{font-size:12px;color:var(--muted)}
+.sitest.dirty{color:#92400E}
+.sitest.on{color:#047857;font-weight:600}
+.sitefoot{align-items:center;flex-wrap:wrap}
+@media (max-width:760px){ .sitefoot{flex-direction:column-reverse;align-items:stretch} .sitepub{justify-content:space-between} }

@@ -1,6 +1,13 @@
 // ---------- 教材：外部サイト（FCE・CPA など、起業部がすすめるサイト）。部員の「学ぶ › 外部サイト」に出る ----------
 // データは教材のプログラムと同じ行（program）の sites に持つ：{ id, url, name, desc, img }
 function sites() { if (!S.program) S.program = {}; if (!S.program.sites) S.program.sites = []; return S.program.sites; }
+// 部員に見えるのは「確定」した中身（live）だけ。編集中の変更は確定するまで出ない
+var SITE_KEYS = ['url', 'name', 'desc', 'img'];
+function siteLive(s) { var o = {}; SITE_KEYS.forEach(function (k) { o[k] = s[k] || ''; }); return o; }
+function siteState(s) { if (!s.live) return 'draft'; return JSON.stringify(siteLive(s)) === JSON.stringify(s.live) ? 'pub' : 'dirty'; }
+function sitePublish(s) { if (!s.url) { toast('URLを入れてください'); var u = document.getElementById('siteurl'); if (u) u.focus(); return; } snap(); var first = !s.live; s.live = siteLive(s); siteSave(); toast(first ? '確定しました。部員の画面に出ます' : '変更を部員の画面に反映しました'); }
+function siteUnpub(s) { snap(); delete s.live; siteSave(); toastUndo('部員の画面から外しました（下書きに戻しました）'); }
+function siteRevert(s) { if (!s.live) return; snap(); SITE_KEYS.forEach(function (k) { s[k] = s.live[k]; }); siteSave(); toast('確定した内容に戻しました'); }
 function siteGet(id) { return sites().filter(function (s) { return s.id === id; })[0]; }
 function siteSave() { S.program.updated = Date.now(); save(); render(); p2SiteFrame(); }
 var SITE_TRIED = {};
@@ -25,6 +32,7 @@ function siteMenu(id, x, y) {
   UI.ssel = id; render(); var a = sites(), i = a.indexOf(s);
   openMenu(s.name || host(s.url) || 'サイト', [['サイトを開く', function () { if (s.url) window.open(s.url, '_blank', 'noopener'); }, false, s.url ? '' : 'URLがありません'], 'sep',
     ['上へ（Alt+↑）', function () { siteStep(id, -1); }, false, i === 0 ? '先頭' : ''], ['下へ（Alt+↓）', function () { siteStep(id, 1); }, false, i >= a.length - 1 ? '末尾' : ''],
+    (siteState(s) === 'pub' ? ['非公開にする', function () { siteUnpub(s); }] : ['確定して公開', function () { sitePublish(s); }]),
     ['サムネイルを取り直す', function () { siteFetch(s, true); toast('サムネイルを取りにいきました'); }, false, s.url ? '' : 'URLがありません'], 'sep',
     ['新しいサイト', siteNew], ['削除', function () { siteDel(id); }, true]], x, y);
 }
@@ -33,8 +41,14 @@ function siteRows() {
   return a.map(function (s, i) {
     var on = UI.ssel === s.id;
     return '<div class="sr' + (on ? ' on' : '') + '" data-site="' + s.id + '" draggable="true" tabindex="' + (on || (!UI.ssel && i === 0) ? 0 : -1) + '" role="option" aria-selected="' + on + '">' + siteThumb(s, 'srth') +
-      '<span class="srn">' + (esc(s.name) || '<i class="dim">名前なし</i>') + '<small>' + esc(host(s.url) || 'URL未設定') + '</small></span><button class="rmore" type="button" tabindex="-1" aria-label="その他" title="その他">' + ic('more') + '</button></div>';
+      '<span class="srn">' + (esc(s.name) || '<i class="dim">名前なし</i>') + '<small>' + esc(host(s.url) || 'URL未設定') + '</small></span>' + ({ draft: '<span class="srst">下書き</span>', dirty: '<span class="srst dirty" title="確定していない変更があります">未確定</span>', pub: '' })[siteState(s)] + '<button class="rmore" type="button" tabindex="-1" aria-label="その他" title="その他">' + ic('more') + '</button></div>';
   }).join('');
+}
+function sitePubBox(s) {
+  var st = siteState(s);
+  if (st === 'draft') return '<span class="sitepub"><span class="sitest">下書き · 部員には見えません</span><button class="btn sm primary" data-sa="pub">確定して公開</button></span>';
+  if (st === 'dirty') return '<span class="sitepub"><span class="sitest dirty">未確定の変更があります</span><button class="btn sm" data-sa="revert">元に戻す</button><button class="btn sm primary" data-sa="pub">確定</button></span>';
+  return '<span class="sitepub"><span class="sitest on">公開中</span><button class="btn sm" data-sa="unpub">非公開にする</button></span>';
 }
 function siteEditor() {
   var s = siteGet(UI.ssel); if (!s) return '<div class="p2empty">左から選ぶか、＋でサイトを追加</div>';
@@ -44,7 +58,7 @@ function siteEditor() {
     '<label class="p2fld">URL<input class="input" id="siteurl" data-sf="url" type="url" value="' + esc(s.url || '') + '" aria-label="URL" autocomplete="off" spellcheck="false"></label>' +
     '<label class="p2fld">起業部からの説明<textarea class="input" id="sitedesc" data-sf="desc" rows="4" aria-label="起業部からの説明">' + esc(s.desc || '') + '</textarea></label>' +
     '<div class="p2fld"><span>サムネイル</span><div class="sitethw">' + siteThumb(s, 'siteth') + '<span class="sitethb"><button class="btn sm" data-sa="refetch"' + (s.url ? '' : ' disabled') + '>サイトから取り直す</button><label class="sitethu">画像のURLで指定<input class="input" data-sf="img" value="' + esc(s.img || '') + '" aria-label="サムネイル画像のURL" autocomplete="off" spellcheck="false"></label></span></div></div>' +
-    '<div class="sitefoot"><button class="btn sm" data-sa="open"' + (s.url ? '' : ' disabled') + '>サイトを開く</button><button class="btn sm danger" data-sa="del">削除</button></div>';
+    '<div class="sitefoot"><span class="sitefl"><button class="btn sm" data-sa="open"' + (s.url ? '' : ' disabled') + '>サイトを開く</button><button class="btn sm danger" data-sa="del">削除</button></span>' + sitePubBox(s) + '</div>';
 }
 var viewTracksProg = viewTracks;
 viewTracks = function () {
@@ -74,6 +88,9 @@ document.addEventListener('click', function (e) {
     if (k === 'new') siteNew();
     if (k === 'del' && s) siteDel(s.id);
     if (k === 'open' && s && s.url) window.open(s.url, '_blank', 'noopener');
+    if (k === 'pub' && s) sitePublish(s);
+    if (k === 'unpub' && s) siteUnpub(s);
+    if (k === 'revert' && s) siteRevert(s);
     if (k === 'refetch' && s) { siteFetch(s, true); toast('サムネイルを取りにいきました'); }
     return; }
   if (go) { e.preventDefault(); UI.ssel = go.dataset.sgo || null; render(); return; }
@@ -91,10 +108,13 @@ document.addEventListener('change', function (e) {
   if (k === 'url') { if (v && !/^https?:\/\//.test(v)) v = 'https://' + v; if (v === s.url) return; snap(); s.url = v; el.value = v; if (s.img === '' || s.img == null) delete s.img; siteFetch(s); }
   else if (k === 'img') { s.img = v; }
   else { if ((s[k] || '') === el.value) return; s[k] = k === 'desc' ? el.value.replace(/\s+$/, '') : v; }
-  siteSave(); savedNote();
+  setTimeout(siteSaveKeep, 0); // 次の欄にカーソルが移ってから描き直し、カーソルを戻す
+  toast(s.live ? '保存しました。「確定」で部員の画面に反映されます' : '下書きに保存しました'); // 部員にはまだ出ないことが分かるように
 });
+function siteSaveKeep() { var a = document.activeElement, id = a && a.id, st = a && a.selectionStart, en = a && a.selectionEnd; siteSave(); if (id) { var el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); try { if (st != null) el.setSelectionRange(st, en); } catch (x) {} } } }
 document.addEventListener('keydown', function (e) {
   if (S.view !== 'tracks' || P2UI.mode !== 'site' || !e.target.closest) return;
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !document.getElementById('modal').children.length) { var cs = siteGet(UI.ssel); if (cs) { e.preventDefault(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); sitePublish(cs); } return; }
   if (e.target.id === 'siteurl' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.target.blur(); var n = document.getElementById('sitedesc'); if (n) n.focus(); return; }
   var r = e.target.closest('.sr'); if (!r) return; var a = sites(), i = a.indexOf(siteGet(r.dataset.site));
   if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); siteStep(r.dataset.site, e.key === 'ArrowUp' ? -1 : 1); var q = document.querySelector('.sr[data-site="' + r.dataset.site + '"]'); if (q) q.focus(); return; }
