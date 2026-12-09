@@ -4,7 +4,7 @@
 <script>
 // 新しい版が出ていたら、キャッシュを避けて読み直す（GitHub Pages は最大10分キャッシュするため）
 (function () {
-  var VER = 'dee74d4ffb', FILE = 'admin.ver';
+  var VER = '2448cdd964', FILE = 'admin.ver';
   function check() {
     fetch(FILE + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
       v = (v || '').trim(); if (!v || v === VER) return;
@@ -7424,7 +7424,7 @@ boot();
   window.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.rmore'); if (!b) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    var ft = b.closest('.ft'), el = b.closest('.fcard') || b.closest('.p2r') || (ft && ft.querySelector('.ftn')) || b.closest('.evr'); if (!el) return;
+    var ft = b.closest('.ft'), el = b.closest('.fcard') || b.closest('.p2r') || b.closest('.sr') || (ft && ft.querySelector('.ftn')) || b.closest('.evr'); if (!el) return;
     var r = b.getBoundingClientRect();
     el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left, clientY: r.bottom + 2, button: 2 }));
   }, true);
