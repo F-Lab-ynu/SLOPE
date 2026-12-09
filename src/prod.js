@@ -6,7 +6,7 @@ var SB_URL = 'https://addvjcwwlklwmkwhhsjv.supabase.co';
 var SB_KEY = 'sb_publishable_L8VP_h67F3FupHwqC_3pTw_YRbBVghw';
 var sb = window.supabase.createClient(SB_URL, SB_KEY);
 var PREF_KEYS = ['view', 'wtab', 'depth', 'fold', 'view2', 'zoom', 'lw', 'lwN', 'showEnded', 'mtab', 'fmode', 'fcur', 'sideC', 'ftreeC', 'tkC', 'cur'];
-var SYNC = { nodes: {}, profiles: {}, busy: Promise.resolve(), ready: false, pendingRemote: false };
+var SYNC = { nodes: {}, profiles: {}, busy: Promise.resolve(), ready: false, pendingRemote: false, unsent: false, retryN: 0, retryT: null };
 S.pending = [];
 
 // 業務は全員、教材・外部告知・掲示板は役職の権限、メンバーは代表だけ
@@ -95,29 +95,64 @@ async function loadAll() {
 // ---------- 変更の送信（前回との差分だけ） ----------
 function queueSync() { SYNC.busy = SYNC.busy.then(syncNow).catch(function (e) { console.error(e); toast('保存に失敗しました。通信状態を確認してください'); }); return SYNC.busy; }
 function depthIn(rows, id) { var d = 0, r = rows[id]; while (r && r.parent_id) { d++; r = rows[r.parent_id]; } return d; }
+// 送れなかった理由が「権限がない・中身が不正」なら、何度送っても通らない（元に戻す）。それ以外（通信の切れ・サーバーの一時的な不調）は手元に残して送り直す
+function syncHardErr(e) {
+  var m = String((e && (e.message || e.details)) || ''), c = String((e && e.code) || '');
+  return /row-level|権限|permission|violates|duplicate key|invalid input/i.test(m) || /^(42501|23\d{3}|22P02|PGRST1\d\d)$/.test(c);
+}
+var SYNC_WAIT = [2000, 5000, 10000, 20000, 30000];
+function syncRetryLater() {
+  clearTimeout(SYNC.retryT);
+  var ms = SYNC_WAIT[Math.min(SYNC.retryN || 0, SYNC_WAIT.length - 1)]; SYNC.retryN = (SYNC.retryN || 0) + 1;
+  SYNC.retryT = setTimeout(function () { SYNC.retryT = null; queueSync(); }, ms);
+}
+window.addEventListener('online', function () { if (SYNC.unsent) { clearTimeout(SYNC.retryT); queueSync(); } });
+document.addEventListener('visibilitychange', function () { if (!document.hidden && SYNC.unsent) { clearTimeout(SYNC.retryT); queueSync(); } });
+window.addEventListener('beforeunload', function (e) { if (SYNC.unsent) { e.preventDefault(); e.returnValue = ''; } }); // 送れていない変更があるときは、閉じる前に確かめる
 async function syncNow() {
   if (!SYNC.ready) return;
   var cur = rowsFromTree(), ins = [], upd = [], del = [], errs = [];
   Object.keys(cur).forEach(function (id) { var s = JSON.stringify(cur[id]); if (!(id in SYNC.nodes)) ins.push(cur[id]); else if (SYNC.nodes[id] !== s) upd.push(cur[id]); });
   Object.keys(SYNC.nodes).forEach(function (id) { if (!(id in cur)) del.push(id); });
   var mUpd = S.members.filter(function (m) { return SYNC.profiles[m.id] && SYNC.profiles[m.id] !== profKey(m); });
+  var prevNodes = Object.assign({}, SYNC.nodes), prevProf = Object.assign({}, SYNC.profiles), prevItems = Object.assign({}, SYNC.items);
   var it = itemChanges();
-  if (!ins.length && !upd.length && !del.length && !mUpd.length && !it.length) return;
-  // 先に基準を更新（送信中の再描画で二重送信しないように）
+  if (!ins.length && !upd.length && !del.length && !mUpd.length && !it.length) { syncDone(); return; }
+  // 先に基準を更新（送信中の再描画で二重送信しないように）。送れなかった分は、あとで基準を前の値に戻して送り直す
   Object.keys(cur).forEach(function (id) { SYNC.nodes[id] = JSON.stringify(cur[id]); });
   del.forEach(function (id) { delete SYNC.nodes[id]; });
   S.members.forEach(function (m) { if (SYNC.profiles[m.id]) SYNC.profiles[m.id] = profKey(m); });
   ins.sort(function (a, b) { return depthIn(cur, a.id) - depthIn(cur, b.id); });
-  for (var i = 0; i < ins.length; i++) { var r = await sb.from('nodes').insert(ins[i]); if (r.error) errs.push(r.error); }
-  for (var j = 0; j < upd.length; j++) { var u = upd[j], r2 = await sb.from('nodes').update(u).eq('id', u.id).select('id'); if (r2.error) errs.push(r2.error); else if (!r2.data.length) errs.push({ message: '権限がありません' }); }
-  if (del.length) { var r3 = await sb.from('nodes').delete().in('id', del).select('id'); if (r3.error) errs.push(r3.error); }
-  for (var w = 0; w < it.length; w++) { var e = await it[w](); if (e) errs.push(e); }
-  for (var q = 0; q < mUpd.length; q++) { var m = mUpd[q], r4 = await sb.from('profiles').update({ name: m.name, grade: m.grade, post: m.unit, roles: m.roles || [] }).eq('id', m.id).select('id'); if (r4.error || !r4.data.length) errs.push(r4.error || { message: '権限がありません' }); }
-  if (errs.length) {
-    console.warn(errs);
-    var msg = errs[0].message || ''; toast(/row-level|権限/.test(msg) ? 'この変更は権限がないため保存されませんでした' : '保存できなかった変更があります：' + msg);
-    await loadAll(); render();
+  var okN = {}, okP = {}, okI = {}, delOk = !del.length, STOP = {};
+  var fail = function (e) { errs.push(e); if (!syncHardErr(e)) throw STOP; }; // 通信の失敗が出たら残りは送らない（親が無いまま子を送らないように）
+  try {
+    for (var i = 0; i < ins.length; i++) { var r = await sb.from('nodes').insert(ins[i]); if (r.error) fail(r.error); else okN[ins[i].id] = 1; }
+    for (var j = 0; j < upd.length; j++) { var u = upd[j], r2 = await sb.from('nodes').update(u).eq('id', u.id).select('id'); if (r2.error) fail(r2.error); else if (!r2.data.length) fail({ message: '権限がありません' }); else okN[u.id] = 1; }
+    if (del.length) { var r3 = await sb.from('nodes').delete().in('id', del).select('id'); if (r3.error) fail(r3.error); else delOk = true; }
+    for (var w = 0; w < it.length; w++) { var e = await it[w](); if (e) fail(e); else okI[w] = 1; }
+    for (var q = 0; q < mUpd.length; q++) { var m = mUpd[q], r4 = await sb.from('profiles').update({ name: m.name, grade: m.grade, post: m.unit, roles: m.roles || [] }).eq('id', m.id).select('id'); if (r4.error || !r4.data.length) fail(r4.error || { message: '権限がありません' }); else okP[m.id] = 1; }
+  } catch (ex) { if (ex !== STOP) errs.push({ message: String((ex && ex.message) || ex) }); } // 通信の途中で止まった（残りは送れていない扱い）
+  if (!errs.length) { syncDone(); return; }
+  console.warn(errs);
+  if (errs.some(syncHardErr)) { // 何度送っても通らない → 元に戻す（これまでどおり）
+    SYNC.unsent = false; SYNC.retryN = 0; clearTimeout(SYNC.retryT);
+    var msg = errs.filter(syncHardErr)[0].message || ''; toast(/row-level|権限/.test(msg) ? 'この変更は権限がないため保存されませんでした' : '保存できなかった変更があります：' + msg);
+    await loadAll(); render(); return;
   }
+  // 通信が切れていた → 画面の変更は残したまま、送れなかった分の基準を前に戻して、あとで送り直す
+  ins.concat(upd).forEach(function (n) { if (okN[n.id]) return; if (n.id in prevNodes) SYNC.nodes[n.id] = prevNodes[n.id]; else delete SYNC.nodes[n.id]; });
+  if (!delOk) del.forEach(function (id) { SYNC.nodes[id] = prevNodes[id]; });
+  mUpd.forEach(function (m) { if (!okP[m.id]) SYNC.profiles[m.id] = prevProf[m.id]; });
+  it.forEach(function (op, k) { if (okI[k] || op.sid == null) return; if (op.sid in prevItems) SYNC.items[op.sid] = prevItems[op.sid]; else delete SYNC.items[op.sid]; });
+  if (!SYNC.unsent) toast('通信が切れていて保存できていません。つながったら自動で保存し直します');
+  SYNC.unsent = true; syncRetryLater();
+}
+// 送り切れた：送り直し中だったら知らせて、待たせていたほかの人の変更を取り込む
+function syncDone() {
+  clearTimeout(SYNC.retryT); SYNC.retryN = 0;
+  if (!SYNC.unsent) return;
+  SYNC.unsent = false; toast('保存し直しました');
+  if (SYNC.pendingRemote) setTimeout(function () { if (!isBusyEditing()) applyRemote(); }, 0);
 }
 
 // ---------- 通知 ----------
@@ -146,7 +181,7 @@ async function applyRemote() {
   var v;
   do { v = SYNC.ver; await SYNC.busy; } while (v !== SYNC.ver); // 手元の変更を送り切ってから読む
   var inDoc = document.activeElement && document.activeElement.id === 'fdoc'; // メモを書いている最中も、ほかの人の変更は取り込む
-  if (isBusyEditing() && !inDoc) { SYNC.pendingRemote = true; return; }
+  if ((isBusyEditing() && !inDoc) || SYNC.unsent) { SYNC.pendingRemote = true; return; } // 送れていない変更があるうちは読み直さない（上書きして消さないように）
   SYNC.pendingRemote = false;
   var y = window.scrollY;
   loadAll.guard = v; var ok = await loadAll(); loadAll.guard = null;
@@ -359,10 +394,11 @@ function trackData(t, i) { var d = {}; Object.keys(t).forEach(function (k) { if 
 function noticeData(n) { var d = {}; Object.keys(n).forEach(function (k) { if (k !== 'id') d[k] = n[k]; }); return { data: d }; }
 function itemChanges() {
   var ops = [], seen = {};
+  var add = function (sid, fn) { fn.sid = sid; ops.push(fn); }; // どの投稿の送信かを覚えておく（送れなかったら送り直す）
   var put = function (kind, id, payload, ok) {
     seen[id] = 1; if (!ok) return; var s = JSON.stringify(payload);
-    if (!(id in SYNC.items)) { SYNC.items[id] = s; ops.push(function () { return sb.from('items').insert(Object.assign({ id: id, kind: kind, author: S.me }, payload)).then(function (r) { return r.error; }); }); }
-    else if (SYNC.items[id] !== s) { SYNC.items[id] = s; ops.push(function () { return sb.from('items').update(payload).eq('id', id).select('id').then(function (r) { return r.error || (!r.data.length ? { message: '権限がありません' } : null); }); }); }
+    if (!(id in SYNC.items)) { SYNC.items[id] = s; add(id, function () { return sb.from('items').insert(Object.assign({ id: id, kind: kind, author: S.me }, payload)).then(function (r) { return r.error; }); }); }
+    else if (SYNC.items[id] !== s) { SYNC.items[id] = s; add(id, function () { return sb.from('items').update(payload).eq('id', id).select('id').then(function (r) { return r.error || (!r.data.length ? { message: '権限がありません' } : null); }); }); }
   };
   S.tracks.forEach(function (t, i) { put('track', t.id, trackData(t, i), can('tracks')); });
   if (S.program) put('program', 'program', { data: S.program }, can('tracks'));
@@ -372,19 +408,19 @@ function itemChanges() {
   (S.anns || []).forEach(function (a) { put('ann', a.id, noticeData(a), can('notices')); });
   S.offers.forEach(function (o) {
     seen[o.id] = 1; if (SYNC.items[o.id] === o.state || !can('notices')) return; SYNC.items[o.id] = o.state;
-    ops.push(function () { return sb.from('items').select('data').eq('id', o.id).single().then(function (r) { if (r.error) return r.error; return sb.from('items').update({ data: Object.assign({}, r.data.data, { state: o.state }) }).eq('id', o.id).then(function (u) { return u.error; }); }); });
+    add(o.id, function () { return sb.from('items').select('data').eq('id', o.id).single().then(function (r) { if (r.error) return r.error; return sb.from('items').update({ data: Object.assign({}, r.data.data, { state: o.state }) }).eq('id', o.id).then(function (u) { return u.error; }); }); });
   });
   S.posts.forEach(function (p) {
     seen[p.id] = 1; var key = p.state + '|' + p.reports; if (SYNC.items[p.id] === key || !can('board')) return;
     var old = (SYNC.items[p.id] || '').split('|'); SYNC.items[p.id] = key;
-    if (p.dm) { if (+old[1] > 0 && p.reports === 0) ops.push(function () { return sb.from('reports').delete().eq('item_id', p.id).then(function (r) { return r.error; }); }); return; }
-    if (old[0] !== p.state) ops.push(function () { return sb.from('items').update({ state: p.state }).eq('id', p.id).select('id').then(function (r) { return r.error || (!r.data.length ? { message: '権限がありません' } : null); }); });
-    if (+old[1] > 0 && p.reports === 0) ops.push(function () { return sb.from('reports').delete().eq('item_id', p.id).then(function (r) { return r.error; }); });
+    if (p.dm) { if (+old[1] > 0 && p.reports === 0) add(p.id, function () { return sb.from('reports').delete().eq('item_id', p.id).then(function (r) { return r.error; }); }); return; }
+    if (old[0] !== p.state) add(p.id, function () { return sb.from('items').update({ state: p.state }).eq('id', p.id).select('id').then(function (r) { return r.error || (!r.data.length ? { message: '権限がありません' } : null); }); });
+    if (+old[1] > 0 && p.reports === 0) add(p.id, function () { return sb.from('reports').delete().eq('item_id', p.id).then(function (r) { return r.error; }); });
   });
   Object.keys(SYNC.items).forEach(function (id) {
     if (seen[id]) return; delete SYNC.items[id];
     if (!can('tracks') && !can('notices') && !can('board')) return;
-    ops.push(function () { return sb.from('items').delete().eq('id', id).select('id').then(function (r) { return r.error; }); });
+    add(id, function () { return sb.from('items').delete().eq('id', id).select('id').then(function (r) { return r.error; }); });
   });
   return ops;
 }
