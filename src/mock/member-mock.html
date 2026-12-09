@@ -275,6 +275,13 @@ body.wide .pgpb i{display:block;height:100%;background:#F3F1EC;border-radius:2px
 body.wide .pgsc{width:36px;text-align:right}
 body:not(.wide) #progList{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 #progOut:empty{display:none}
+.sitec{width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);align-items:stretch;padding:0;border-radius:10px;overflow:hidden;text-align:left;color:#F3F1EC;cursor:pointer}
+.siteimg{display:block;width:100%;height:100%;min-height:96px;object-fit:cover;background:#1C1C1B}
+.siteimg.ph{display:flex;align-items:center;justify-content:center;padding:8px;font-size:22px;font-weight:700;color:#7D7B76;text-align:center;overflow:hidden}
+.sitetx{min-width:0;display:flex;flex-direction:column;gap:6px;padding:12px 14px}
+.sitenm{font-size:16px;font-weight:700;line-height:1.35}
+.sitedc{font-size:13px;line-height:1.6;color:#BDBAB3;white-space:pre-wrap;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
+.sitehs{margin-top:auto;font-size:12px;color:#7D7B76}
 
 .pgjoin{flex:none;height:32px;padding:0 12px;border-radius:6px;border:1px solid #F3F1EC;background:#F3F1EC;color:#070707;font:inherit;font-size:13px;font-weight:700;line-height:1;cursor:pointer}
 .pgjoin.on{background:transparent;color:#F3F1EC}
@@ -636,9 +643,10 @@ body.wide .iqsheet{bottom:auto;top:50%;transform:translate(-50%,-50%);border-bot
 <div style="padding: 6px 20px 32px; display: flex; flex-direction: column; gap: 24px">
 <h1 style="margin: 0; font-size: 28px; font-weight: 700">学ぶ</h1>
 <div style="position: sticky; top: 0; z-index: 10; background: #070707; margin: -6px -20px 0; padding: 6px 20px 8px; border-bottom: 1px solid #171716">
-<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #131313; border: 1px solid #252524; border-radius: 8px">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: #131313; border: 1px solid #252524; border-radius: 8px">
 <button onClick="{{ lsStudy }}" style="height: 40px; border: 0; border-radius: 6px; font-weight: 700; font-size: 15px; background: {{ lseg.sBg }}; color: {{ lseg.sFg }}">プログラム</button>
 <button onClick="{{ lsLib }}" style="height: 40px; border: 0; border-radius: 6px; font-weight: 700; font-size: 15px; background: {{ lseg.lBg }}; color: {{ lseg.lFg }}">教材</button>
+<button onClick="{{ lsSite }}" style="height: 40px; border: 0; border-radius: 6px; font-weight: 700; font-size: 15px; background: {{ lseg.wBg }}; color: {{ lseg.wFg }}">外部サイト</button>
 </div>
 </div>
 
@@ -674,6 +682,18 @@ body.wide .iqsheet{bottom:auto;top:50%;transform:translate(-50%,-50%);border-bot
 <span style="font-size: 13px; color: #A3A19B">{{ m.kind }} · {{ m.min }} · <span class="en">{{ m.unit }}</span></span>
 </span>
 <span class="chip" style="flex: none; border-color: {{ m.color }}; color: {{ m.color }}">{{ m.src }}</span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ show.site }}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{ noSites }}" hint-placeholder-val="{{ false }}"><div class="card" style="padding: 18px; font-size: 14px; color: #A3A19B; text-align: center">まだ登録されていません</div></sc-if>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<sc-for list="{{ sites }}" as="w" hint-placeholder-count="3">
+<button onClick="{{ w.go }}" class="card sitec">
+<sc-if value="{{ w.hasImg }}"><img class="siteimg" src="{{ w.img }}" alt="" referrerpolicy="no-referrer" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'siteimg ph'}))"></sc-if><sc-if value="{{ w.noImg }}"><span class="siteimg ph">{{ w.ini }}</span></sc-if>
+<span class="sitetx"><span class="sitenm">{{ w.name }}</span><sc-if value="{{ w.hasDesc }}"><span class="sitedc">{{ w.desc }}</span></sc-if><span class="sitehs">{{ w.host }}</span></span>
 </button>
 </sc-for>
 </div>
@@ -1763,7 +1783,7 @@ var MK_PRESETS = [
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { tab: /[?&]tab=learn/.test(location.search) || /^#learn/.test(location.hash) ? 'learn' : 'home', sub: null, seg: 'recruit', post: 'r1', emp: {}, joined: { e4: true }, day: 21, lens: 'すべて', course: 'S', cnode: null, lseg: 'study', libf: 'all', reviewed: {}, bfilter: 'all', accBase: false, exf: 'all', enType: 'ビジコン', accRole: true, np: 'idea', npFrame: '実プロジェクト枠', npRoles: { Engineer: true }, npEnd: 0, src: '聞き取り', sev: 2, anon: true, nf: 'すべて', news: 'n1', fo: null, ps: '共感順', accPrac: true, likes: {} };
+    this.state = { tab: /[?&]tab=learn/.test(location.search) || /^#learn/.test(location.hash) ? 'learn' : 'home', sub: null, seg: 'recruit', post: 'r1', emp: {}, joined: { e4: true }, day: 21, lens: 'すべて', course: 'S', cnode: null, lseg: /[?&]lseg=site/.test(location.search) ? 'site' : 'study', libf: 'all', reviewed: {}, bfilter: 'all', accBase: false, exf: 'all', enType: 'ビジコン', accRole: true, np: 'idea', npFrame: '実プロジェクト枠', npRoles: { Engineer: true }, npEnd: 0, src: '聞き取り', sev: 2, anon: true, nf: 'すべて', news: 'n1', fo: null, ps: '共感順', accPrac: true, likes: {} };
     try { const sv = JSON.parse(localStorage.getItem('slope-mk-v1')); if (Array.isArray(sv)) { const ok = sv.filter((x) => x && x.s !== 'TVC:US10Y'); if (ok.length) this.state.mkSyms = ok; } } catch (e) {}
     if (!this.state.mkSyms) this.state.mkSyms = MK_DEFAULT.slice();
     try {
@@ -2199,6 +2219,7 @@ class Component extends DCLogic {
       { title: '消費者心理入門', kind: '外部記事', min: '10分', src: '外部', unit: 'A1', g: 'role' },
       { title: 'Canva・CapCutの基本操作', kind: '動画', min: '25分', src: '外部', unit: 'T1/T2', g: 'role' }
     ];
+    const sites = [{ name: 'FCE', ini: 'FCE', desc: '[起業部による説明]', host: 'example.com', img: '', hasImg: false, noImg: true, hasDesc: true, go: () => {} }, { name: 'CPA', ini: 'CPA', desc: '[起業部による説明]', host: 'example.com', img: '', hasImg: false, noImg: true, hasDesc: true, go: () => {} }];
     const libSel = libRaw.filter((m) => s.libf === 'all' || m.g === s.libf);
     const libItems = libSel.map((m, i) => Object.assign({}, m, { color: srcColor[m.src], sep: i < libSel.length - 1 ? '1px solid #252524' : '0' }));
     const libFilters = [{ k: 'all', n: 'すべて' }, { k: 'base', n: '基礎教育' }, { k: 'role', n: 'ロールトラック' }].map((f) => {
@@ -2400,7 +2421,7 @@ class Component extends DCLogic {
       show: {
         main: main, subbar: !main,
         home: main && s.tab === 'home', learn: main && s.tab === 'learn', board: main && s.tab === 'board', cal: main && s.tab === 'cal', me: main && s.tab === 'me', news: main && s.tab === 'news', newsDetail: s.sub === 'news', mk: s.sub === 'mk', mkEdit: s.sub === 'mkEdit',
-        lib: s.lseg === 'lib', study: s.lseg === 'study', practice: s.lseg === 'practice',
+        lib: s.lseg === 'lib', site: s.lseg === 'site', study: s.lseg === 'study', practice: s.lseg === 'practice',
         notifs: s.sub === 'notifs', unit: s.sub === 'unit', allUnits: s.sub === 'allUnits', course: s.sub === 'course', postNew: s.sub === 'postNew', eventNew: s.sub === 'eventNew', npIdea: s.np === 'idea', npRecruit: s.np === 'recruit', post: s.sub === 'post', painNew: s.sub === 'painNew', freeNew: s.sub === 'freeNew', admin: s.sub === 'admin',
         recruit: s.seg === 'recruit', pain: s.seg === 'pain', event: s.seg === 'event', other: s.seg === 'other',
         fab: main && s.tab === 'board'
@@ -2442,9 +2463,9 @@ class Component extends DCLogic {
       enTypes: ['ビジコン', 'インターン', '説明会', 'その他'].map((n) => ({ name: n, bg: s.enType === n ? '#F3F1EC' : '#131313', fg: s.enType === n ? INK : '#D2CFC8', bd: s.enType === n ? '#F3F1EC' : '#383836', pick: () => this.setState({ enType: n }) })),
       submitEvent: () => this.setState({ sub: null, tab: 'board', seg: 'event' }),
       pStats: pStats, pDue: pDue, pReviews: pReviews, pDone: pDone,
-      lseg: (() => { const st = (k) => [s.lseg === k ? '#F3F1EC' : 'transparent', s.lseg === k ? INK : '#BDBAB3']; const l = st('lib'), t = st('study'), p = st('practice'); return { lBg: l[0], lFg: l[1], sBg: t[0], sFg: t[1], pBg: p[0], pFg: p[1] }; })(),
-      lsLib: () => this.setState({ fo: null, lseg: 'lib' }), lsStudy: () => this.setState({ fo: null, lseg: 'study' }), lsPractice: () => this.setState({ fo: null, lseg: 'practice' }),
-      libItems: libItems, libFilters: libFilters, libCount: libItems.length,
+      lseg: (() => { const st = (k) => [s.lseg === k ? '#F3F1EC' : 'transparent', s.lseg === k ? INK : '#BDBAB3']; const l = st('lib'), t = st('study'), p = st('practice'), w = st('site'); return { wBg: w[0], wFg: w[1], lBg: l[0], lFg: l[1], sBg: t[0], sFg: t[1], pBg: p[0], pFg: p[1] }; })(),
+      lsLib: () => this.setState({ fo: null, lseg: 'lib' }), lsSite: () => this.setState({ fo: null, lseg: 'site' }), lsStudy: () => this.setState({ fo: null, lseg: 'study' }), lsPractice: () => this.setState({ fo: null, lseg: 'practice' }),
+      libItems: libItems, libFilters: libFilters, libCount: libItems.length, sites: sites, noSites: sites.length === 0,
       lenses: lenses, comments: comments, noComments: comments.length === 0, survey: survey,
       srcOpts: srcOpts, sevOpts: sevOpts, anon: anon,
       days: days, dayEvents: dayEvents, noEvents: dayEvents.length === 0, clubEvents: clubEvents, noClubEvents: clubEvents.length === 0,

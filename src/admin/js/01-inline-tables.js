@@ -1,5 +1,5 @@
 // ================= 教材・外部告知・掲示板・メンバー：その場で編集できる表 =================
-function snap() { UI.undo = JSON.stringify({ projects: S.projects, tracks: S.tracks, notices: S.notices, posts: S.posts, members: S.members, offers: S.offers, patches: S.patches, cals: S.cals }); }
+function snap() { UI.undo = JSON.stringify({ projects: S.projects, tracks: S.tracks, notices: S.notices, posts: S.posts, members: S.members, offers: S.offers, patches: S.patches, cals: S.cals, program: S.program }); }
 function undoNow() { if (!UI.undo) return; var u = JSON.parse(UI.undo); if (u && !Array.isArray(u)) Object.keys(u).forEach(function (k) { S[k] = u[k]; }); else S.projects = u; UI.undo = null; document.getElementById('toast').hidden = true; S.sel = S.sel; save(); render(); }
 function focusSel(sel, select) { var el = sel && document.querySelector(sel); if (!el) return; el.focus(); if (el.setSelectionRange && (el.type === 'text' || el.type === 'url' || el.type === 'search')) { var L = el.value.length; if (select) el.select(); else el.setSelectionRange(L, L); } }
 

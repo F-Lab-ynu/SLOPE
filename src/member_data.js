@@ -245,7 +245,9 @@
     const thumbOf = (m) => { const yt = (String(m.url || '').match(/(?:youtube\.com\/watch\?(?:.*&)?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/) || [])[1]; return m.img || (yt ? 'https://i.ytimg.com/vi/' + yt + '/mqdefault.jpg' : ''); };
     const srcColor = { '部内': A, 'FCE': '#A6A6A6', '外部': '#D2CFC8' };
     const libRaw = [];
-    T.forEach((t) => unitsOf(t).forEach((u) => (D.unitData(t, u.code).materials || []).forEach((m) => libRaw.push({ img: thumbOf(m), hasImg: !!thumbOf(m), noImg: !thumbOf(m), title: (m.memo && !/^https?:\/\//.test(m.memo) ? m.memo : D.host(m.url)), kind: m.type || '記事', min: D.host(m.url), src: '外部', unit: u.code, g: isBase(t) ? 'base' : 'role', open: openUnitBy(t, u.code) }))));
+    T.forEach((t) => unitsOf(t).forEach((u) => (D.unitData(t, u.code).materials || []).forEach((m) => libRaw.push({ img: thumbOf(m), hasImg: !!thumbOf(m), noImg: !thumbOf(m), title: (m.memo && !/^https?:\/\//.test(m.memo) ? m.memo : D.host(m.url)), kind: m.type || '記事', min: D.host(m.url), src: '外部', unit: u.code, g: isBase(t) ? 'base' : 'role', open: () => window.__openLink(m.url, m.memo && !/^https?:\/\//.test(m.memo) ? m.memo : '') })))); // 押したらその教材そのもの（サイト・資料）を開く
+    // ---- 外部サイト（起業部がすすめるサイト。運営の教材 › 外部サイトで編集） ----
+    const sites = ((progRow && progRow.data && progRow.data.sites) || []).filter((w) => w.url).map((w) => ({ name: w.name || D.host(w.url), ini: Array.from(w.name || D.host(w.url)).slice(0, 3).join(''), desc: w.desc || '', hasDesc: !!w.desc, host: D.host(w.url), img: w.img || '', hasImg: !!w.img, noImg: !w.img, go: () => window.__openLink(w.url, w.name || '') }));
     const lq = (s.lq || '').trim();
     const libSel = libRaw.filter((m) => (s.libf === 'all' || m.g === s.libf) && (!lq || (m.title + m.unit).indexOf(lq) >= 0));
     const libItems = libSel.map((m, i) => Object.assign({}, m, { color: srcColor[m.src], sep: sep(i, libSel.length) }));
