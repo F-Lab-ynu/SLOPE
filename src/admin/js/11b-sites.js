@@ -29,7 +29,7 @@ function siteMenu(id, x, y) {
     ['新しいサイト', siteNew], ['削除', function () { siteDel(id); }, true]], x, y);
 }
 function siteRows() {
-  var a = sites(); if (!a.length) return '<div class="p2empty sm">まだありません。＋で追加</div>';
+  var a = sites(); if (!a.length) return '<div class="p2empty sm">まだありません。右下の＋で追加</div>';
   return a.map(function (s, i) {
     var on = UI.ssel === s.id;
     return '<div class="sr' + (on ? ' on' : '') + '" data-site="' + s.id + '" draggable="true" tabindex="' + (on || (!UI.ssel && i === 0) ? 0 : -1) + '" role="option" aria-selected="' + on + '">' + siteThumb(s, 'srth') +
@@ -37,7 +37,7 @@ function siteRows() {
   }).join('');
 }
 function siteEditor() {
-  var s = siteGet(UI.ssel); if (!s) return '<div class="p2empty">左から選ぶか、＋でサイトを追加</div>';
+  var s = siteGet(UI.ssel); if (!s) return '<div class="p2empty">左から選ぶか、右下の＋でサイトを追加</div>';
   setTimeout(function () { siteFetch(s); }, 0);
   return '<div class="p2crumb"><span>外部サイト</span></div>' +
     '<input class="p2title" id="sitename" data-sf="name" value="' + esc(s.name || '') + '" placeholder="サイト名" aria-label="サイト名" autocomplete="off">' +
@@ -52,7 +52,7 @@ viewTracks = function () {
   if (P2UI.mode !== 'site') return viewTracksProg().replace('<div class="p2bar"><span>プログラム</span>', '<div class="p2bar">' + seg);
   if (UI.ssel && !siteGet(UI.ssel)) UI.ssel = null;
   var slot = P2UI.noPv ? '<button class="p2pvopen" data-p2ui="pv" title="部員の画面を開く">' + CLL + '<span>部員の画面</span></button>' : '<aside class="p2pv slot" id="p2pvslot" aria-label="部員の画面"></aside>';
-  return top('教材') + '<div class="wk p2wk sitewk' + (P2UI.noTree ? ' notree' : '') + (UI.ssel ? ' has' : '') + '"><aside class="p2tree"><div class="p2bar">' + seg + '<span class="p2tb"><button class="ib p2fold" data-p2ui="tree" title="一覧を畳む" aria-label="一覧を畳む">' + CLL + '</button><button class="ib" data-sa="new" title="サイトを追加" aria-label="サイトを追加">' + ic('plus') + '</button></span></div>' +
+  return top('教材') + '<div class="wk p2wk sitewk' + (P2UI.noTree ? ' notree' : '') + (UI.ssel ? ' has' : '') + '"><aside class="p2tree"><div class="p2bar">' + seg + '<span class="p2tb"><button class="ib p2fold" data-p2ui="tree" title="一覧を畳む" aria-label="一覧を畳む">' + CLL + '</button></span></div>' +
     '<div class="p2list" role="listbox" aria-label="外部サイト">' + siteRows() + '</div></aside><main class="p2main">' + (P2UI.noTree ? '<button class="p2treeopen" data-p2ui="tree">' + CLR + '外部サイト</button>' : '') + '<button class="p2back" data-sgo="">' + ic('back') + '一覧</button><div class="p2cols' + (P2UI.noPv ? ' nopv' : '') + '"><div class="p2ed">' + siteEditor() + '</div>' + slot + '</div></main></div>';
 };
 // 右の部員画面：外部サイトを開いているときは「学ぶ › 外部サイト」を見せる
@@ -111,3 +111,17 @@ document.addEventListener('drop', function (e) {
   var a = sites(), s = siteGet(id), below = r.classList.contains('db'); snap(); a.splice(a.indexOf(s), 1); var j = a.indexOf(siteGet(r.dataset.site)) + (below ? 1 : 0); a.splice(j, 0, s); siteSave();
 });
 document.addEventListener('dragend', function () { if (SDRAG) { SDRAG = null; render(); } });
+
+// 追加は告知と同じ、右下に浮いた＋。右に部員の画面が出ているときは、その左に置く
+var fabHTMLBase = fabHTML;
+fabHTML = function () {
+  if (S.view === 'tracks' && P2UI.mode === 'site' && can('tracks')) return '<div class="efabw" id="sitefab"><button class="efab" data-sa="new" title="サイトを追加" aria-label="サイトを追加"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>';
+  return fabHTMLBase();
+};
+function siteFabPos() {
+  var f = document.getElementById('sitefab'); if (!f) return;
+  var pv = document.getElementById('p2pvslot'), r = pv && pv.getClientRects().length && pv.offsetWidth > 0 ? pv.getBoundingClientRect() : null;
+  f.style.right = r && window.innerWidth > 760 ? (window.innerWidth - r.left + 24) + 'px' : '';
+}
+var p2FrameBase = p2Frame;
+p2Frame = function () { p2FrameBase(); siteFabPos(); setTimeout(siteFabPos, 0); };
