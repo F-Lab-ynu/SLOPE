@@ -4,7 +4,7 @@ function sites() { if (!S.program) S.program = {}; if (!S.program.sites) S.progr
 // 部員に見えるのは「確定」した中身（live）だけ。編集中の変更は確定するまで出ない
 var SITE_KEYS = ['url', 'name', 'desc', 'img'];
 function siteLive(s) { var o = {}; SITE_KEYS.forEach(function (k) { o[k] = s[k] || ''; }); return o; }
-function siteState(s) { if (!s.live) return 'draft'; return JSON.stringify(siteLive(s)) === JSON.stringify(s.live) ? 'pub' : 'dirty'; }
+function siteState(s) { if (!s.live) return 'draft'; var a = siteLive(s); return SITE_KEYS.every(function (k) { return a[k] === (s.live[k] || ''); }) ? 'pub' : 'dirty'; } // 項目ごとに比べる（保存すると項目の並び順が変わるため、まとめて文字列で比べない）
 function sitePublish(s) { if (!s.url) { toast('URLを入れてください'); var u = document.getElementById('siteurl'); if (u) u.focus(); return; } snap(); var first = !s.live; s.live = siteLive(s); siteSave(); toast(first ? '確定しました。部員の画面に出ます' : '変更を部員の画面に反映しました'); }
 function siteUnpub(s) { snap(); delete s.live; siteSave(); toastUndo('部員の画面から外しました（下書きに戻しました）'); }
 function siteRevert(s) { if (!s.live) return; snap(); SITE_KEYS.forEach(function (k) { s[k] = s.live[k]; }); siteSave(); toast('確定した内容に戻しました'); }
@@ -46,9 +46,9 @@ function siteRows() {
 }
 function sitePubBox(s) {
   var st = siteState(s);
-  if (st === 'draft') return '<span class="sitepub"><span class="sitest">下書き · 部員には見えません</span><button class="btn sm primary" data-sa="pub">確定して公開</button></span>';
-  if (st === 'dirty') return '<span class="sitepub"><span class="sitest dirty">未確定の変更があります</span><button class="btn sm" data-sa="revert">元に戻す</button><button class="btn sm primary" data-sa="pub">確定</button></span>';
-  return '<span class="sitepub"><span class="sitest on">公開中</span><button class="btn sm" data-sa="unpub">非公開にする</button></span>';
+  if (st === 'draft') return '<span class="sitepub"><span class="sitest">下書き · 部員には見えません</span><span class="sitepb"><button class="btn sm primary" data-sa="pub">確定して公開</button></span></span>';
+  if (st === 'dirty') return '<span class="sitepub"><span class="sitest dirty">未確定の変更があります</span><span class="sitepb"><button class="btn sm" data-sa="revert">元に戻す</button><button class="btn sm primary" data-sa="pub">確定</button></span></span>';
+  return '<span class="sitepub"><span class="sitest on">公開中</span><span class="sitepb"><button class="btn sm" data-sa="unpub">非公開にする</button></span></span>';
 }
 function siteEditor() {
   var s = siteGet(UI.ssel); if (!s) return '<div class="p2empty">左から選ぶか、＋でサイトを追加</div>';
@@ -109,7 +109,7 @@ document.addEventListener('change', function (e) {
   else if (k === 'img') { s.img = v; }
   else { if ((s[k] || '') === el.value) return; s[k] = k === 'desc' ? el.value.replace(/\s+$/, '') : v; }
   setTimeout(siteSaveKeep, 0); // 次の欄にカーソルが移ってから描き直し、カーソルを戻す
-  toast(s.live ? '保存しました。「確定」で部員の画面に反映されます' : '下書きに保存しました'); // 部員にはまだ出ないことが分かるように
+  toast(s.live ? '保存しました（確定で部員に反映）' : '下書きに保存しました'); // 部員にはまだ出ないことが分かるように
 });
 function siteSaveKeep() { var a = document.activeElement, id = a && a.id, st = a && a.selectionStart, en = a && a.selectionEnd; siteSave(); if (id) { var el = document.getElementById(id); if (el && el !== document.activeElement) { el.focus(); try { if (st != null) el.setSelectionRange(st, en); } catch (x) {} } } }
 document.addEventListener('keydown', function (e) {
