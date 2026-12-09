@@ -240,10 +240,13 @@
     try { var r = await Promise.all([sb.from('dms').select('*').order('created_at', { ascending: false }).limit(1000), sb.from('dm_blocks').select('blocked').eq('blocker', DB.me), sb.from('dm_rooms').select('*'), sb.from('dm_reads').select('*').eq('user_id', DB.me), sb.from('groups').select('*')]);
       if (!r[0].error) DMS = r[0].data || []; if (!r[1].error) BLOCKS = (r[1].data || []).map(function (x) { return x.blocked; }); if (!r[2].error) ROOMS = (r[2].data || []).filter(function (x) { return (x.members || []).indexOf(DB.me) >= 0; }); if (!r[3].error) { READS = {}; (r[3].data || []).forEach(function (x) { READS[x.conv] = x.at; }); } if (!r[4].error) GROUPS = r[4].data || []; } catch (e) { console.warn(e); }
   }
-  var dmT = null; function dmReload() { clearTimeout(dmT); dmT = setTimeout(async function () { await dmLoad(); bump(); if (window.__dmPaint) window.__dmPaint(); }, 150); }
+  // アプリが裏に回っている間は読み直さず、戻ってきたときに1回だけ読む（開きっぱなしの端末が何度も全部を読まないように）
+  var bgDirty = false, bgDm = false;
+  document.addEventListener('visibilitychange', function () { if (document.hidden) return; if (bgDirty) { bgDirty = false; reload(); } if (bgDm) { bgDm = false; dmReload(); } });
+  var dmT = null; function dmReload() { if (document.hidden) { bgDm = true; return; } clearTimeout(dmT); dmT = setTimeout(async function () { await dmLoad(); bump(); if (window.__dmPaint) window.__dmPaint(); }, 150); }
   var rt = null, pend = false;
   function typing() { var a = document.activeElement; return a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value; }
-  function reload() { clearTimeout(rt); rt = setTimeout(async function () { if (typing()) { pend = true; return; } try { await load(); bump(); } catch (e) { console.warn(e); } }, 250); }
+  function reload() { if (document.hidden) { bgDirty = true; return; } clearTimeout(rt); rt = setTimeout(async function () { if (typing()) { pend = true; return; } try { await load(); bump(); } catch (e) { console.warn(e); } }, 250); }
   document.addEventListener('focusout', function () { if (pend) { pend = false; setTimeout(reload, 100); } });
   DB.reload = reload;
 
