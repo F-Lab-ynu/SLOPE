@@ -4,7 +4,7 @@
 <script>
 // 新しい版が出ていたら、キャッシュを避けて読み直す（GitHub Pages は最大10分キャッシュするため）
 (function () {
-  var VER = '972377da9b', FILE = 'index.ver';
+  var VER = '84b20a3f28', FILE = 'index.ver';
   function check() {
     fetch(FILE + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
       v = (v || '').trim(); if (!v || v === VER) return;
@@ -910,7 +910,7 @@ function memberExtras(v) {
         return { l: String(dd.getDate()), fw: isT ? '700' : '500', lc: isT ? 'var(--fg)' : 'var(--n37)', bg: has ? (past ? 'var(--n37)' : 'var(--ac)') : 'var(--n16)' };
       });
       return { has: !!e0, none: !e0, title: e0 ? e0.title : '', days: days };
-    })(), boardNew: { n: String(recent.length), inis: inis.map(function (i) { return { i: i }; }), note: '募集・意見 ' + nr + ' · ペイン ' + np },
+    })(), boardNew: { n: String(recent.length), inis: inis.map(function (i) { return { i: i }; }), note: '募集・意見 ' + nr + ' · ペイン ' + np, nr: String(nr), np: String(np) },
     hasNews: false, notifs: notifs, hasNotifs: notifs.length > 0, notifsAll: notifsAll, noNotifs: !notifsAll.length, dmN: (function () { var n = D.dmUnread ? D.dmUnread() : 0; return n > 99 ? '99+' : String(n); })(), dmShow: D.dmUnread && D.dmUnread() ? 'block' : 'none', bellDot: D.notifs().some(function (n) { return !n.read; }) ? 'block' : 'none',
     nPop: !!s.nPop, closeNotifs: function () { self.setState({ nPop: false }); },
     goNotifs: function () { var o = !s.nPop; self.setState({ nPop: o }); if (o) setTimeout(function () { D.readAll(); }, 1500); }, delAllNotifs: function () { D.delNotif('all'); },
@@ -1823,7 +1823,7 @@ setInterval(window.__chrome, 400);
 <span style="display: flex; justify-content: space-between; align-items: center; width: 100%"><span style="font-size: 13px; font-weight: 700; color: var(--n66)">掲示板の新着</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--n37)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M7 17 17 7"></path><path d="M9 7h8v8"></path></svg></span>
 <span style="display: flex; flex-direction: column; gap: 10px">
 <span style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><span style="display: flex; align-items: baseline; gap: 4px"><span class="big" style="font-size: 46px; font-weight: 700; line-height: 0.9">{{ boardNew.n }}</span><span style="font-size: 14px; color: var(--n66)">件</span></span><span style="display: flex; padding-left: 6px"><sc-for list="{{ boardNew.inis }}" as="b"><span style="width: 26px; height: 26px; border-radius: 50%; margin-left: -6px; background: var(--n21); border: 2px solid var(--n5); display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: var(--fg)">{{ b.i }}</span></sc-for></span></span>
-<span style="font-size: 13px; color: var(--n76)">{{ boardNew.note }}</span>
+<span style="font-size: 13px; color: var(--n76)"><span style="white-space: nowrap">募集・意見 {{ boardNew.nr }}</span> · <span style="white-space: nowrap">ペイン {{ boardNew.np }}</span></span>
 </span>
 </button>
 
