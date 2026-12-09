@@ -133,6 +133,14 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   if (S.view === 'tracks' && P2F && P2F.style.display !== 'none') { clearTimeout(P2RT); P2RT = setTimeout(p2FrameReload, window.sb ? 2500 : 600); } // 右の部員画面を読み直す
 }
+// 文字を打っている欄は、1文字ごとではなく打ち終わってから保存する（0.8秒止まったら・欄を離れたら・画面を閉じる前）
+var _saveSoonT = null;
+function saveSoon() { clearTimeout(_saveSoonT); _saveSoonT = setTimeout(saveFlush, 800); }
+function saveFlush() { if (_saveSoonT == null) return; clearTimeout(_saveSoonT); _saveSoonT = null; save(); }
+document.addEventListener('change', saveFlush, true);
+document.addEventListener('focusout', saveFlush, true);
+window.addEventListener('pagehide', saveFlush);
+document.addEventListener('visibilitychange', function () { if (document.hidden) saveFlush(); });
 function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, 2000); }
 function member(id) { return S.members.filter(function (m) { return m.id === id; })[0]; }
 function me() { return member(S.me) || S.members[0]; }

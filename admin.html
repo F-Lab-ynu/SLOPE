@@ -4,7 +4,7 @@
 <script>
 // 新しい版が出ていたら、キャッシュを避けて読み直す（GitHub Pages は最大10分キャッシュするため）
 (function () {
-  var VER = 'f919503071', FILE = 'admin.ver';
+  var VER = 'fd36c4aa2a', FILE = 'admin.ver';
   function check() {
     fetch(FILE + '?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
       v = (v || '').trim(); if (!v || v === VER) return;
@@ -2272,6 +2272,14 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
   if (S.view === 'tracks' && P2F && P2F.style.display !== 'none') { clearTimeout(P2RT); P2RT = setTimeout(p2FrameReload, window.sb ? 2500 : 600); } // 右の部員画面を読み直す
 }
+// 文字を打っている欄は、1文字ごとではなく打ち終わってから保存する（0.8秒止まったら・欄を離れたら・画面を閉じる前）
+var _saveSoonT = null;
+function saveSoon() { clearTimeout(_saveSoonT); _saveSoonT = setTimeout(saveFlush, 800); }
+function saveFlush() { if (_saveSoonT == null) return; clearTimeout(_saveSoonT); _saveSoonT = null; save(); }
+document.addEventListener('change', saveFlush, true);
+document.addEventListener('focusout', saveFlush, true);
+window.addEventListener('pagehide', saveFlush);
+document.addEventListener('visibilitychange', function () { if (document.hidden) saveFlush(); });
 function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, 2000); }
 function member(id) { return S.members.filter(function (m) { return m.id === id; })[0]; }
 function me() { return member(S.me) || S.members[0]; }
@@ -3238,7 +3246,7 @@ document.addEventListener('click', function (e) {
 document.addEventListener('input', function (e) {
   var el = e.target; if (!el.dataset || !el.dataset.rf || el.tagName === 'SELECT') return;
   var p = task(UI.rec); if (!p || !recOK(p)) return;
-  p[el.dataset.rf] = el.value; save();
+  p[el.dataset.rf] = el.value; saveSoon();
 }, true);
 document.addEventListener('change', function (e) {
   var el = e.target; if (!el.dataset || !el.dataset.rf) return;
@@ -5226,7 +5234,7 @@ function evMigrate() {
 // 学ぶの編集欄：同じ項目をそのまま編集
 document.addEventListener('input', function (e) {
   var el = e.target; if (!el.dataset || !el.dataset.ce || S.view !== 'tracks') return; var f = p2Get(UI.psel); if (!f || f.n.k !== 'e') return; var c = evCal(f.n.ref); if (!c) return;
-  var k = el.dataset.ce; c[k] = el.value; evSync(); save();
+  var k = el.dataset.ce; c[k] = el.value; evSync(); saveSoon();
   if (k === 'title') { var r = document.querySelector('.p2r[data-p2="' + f.n.id + '"] .p2n'); if (r) r.textContent = el.value; }
 }, true);
 document.addEventListener('change', function (e) {
@@ -5578,7 +5586,7 @@ function qzT() { var f = p2Get(UI.psel); if (!f || f.n.k !== 'u') return null; v
 function qzRe(sel) { save(); render(); if (sel) { var el = document.querySelector(sel); if (el) el.focus(); } }
 document.addEventListener('input', function (e) {
   var el = e.target; if (!el.dataset || el.dataset.qz == null || el.dataset.qk === 'a') return; var x = qzT(); if (!x) return; var q = x.d.quiz[+el.dataset.qz]; if (!q) return;
-  if (el.dataset.qk === 'q') q.q = el.value; else q.c[+el.dataset.qj] = el.value; touch(x.t); save();
+  if (el.dataset.qk === 'q') q.q = el.value; else q.c[+el.dataset.qj] = el.value; touch(x.t); saveSoon();
 }, true);
 document.addEventListener('change', function (e) {
   var el = e.target; if (!el.dataset || el.dataset.qk !== 'a') return; var x = qzT(); if (!x) return; var q = x.d.quiz[+el.dataset.qz]; if (!q) return; q.a = +el.value; touch(x.t); save();

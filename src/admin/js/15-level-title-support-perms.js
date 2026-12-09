@@ -6,7 +6,7 @@ function qzT() { var f = p2Get(UI.psel); if (!f || f.n.k !== 'u') return null; v
 function qzRe(sel) { save(); render(); if (sel) { var el = document.querySelector(sel); if (el) el.focus(); } }
 document.addEventListener('input', function (e) {
   var el = e.target; if (!el.dataset || el.dataset.qz == null || el.dataset.qk === 'a') return; var x = qzT(); if (!x) return; var q = x.d.quiz[+el.dataset.qz]; if (!q) return;
-  if (el.dataset.qk === 'q') q.q = el.value; else q.c[+el.dataset.qj] = el.value; touch(x.t); save();
+  if (el.dataset.qk === 'q') q.q = el.value; else q.c[+el.dataset.qj] = el.value; touch(x.t); saveSoon();
 }, true);
 document.addEventListener('change', function (e) {
   var el = e.target; if (!el.dataset || el.dataset.qk !== 'a') return; var x = qzT(); if (!x) return; var q = x.d.quiz[+el.dataset.qz]; if (!q) return; q.a = +el.value; touch(x.t); save();

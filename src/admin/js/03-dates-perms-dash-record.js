@@ -205,7 +205,7 @@ document.addEventListener('click', function (e) {
 document.addEventListener('input', function (e) {
   var el = e.target; if (!el.dataset || !el.dataset.rf || el.tagName === 'SELECT') return;
   var p = task(UI.rec); if (!p || !recOK(p)) return;
-  p[el.dataset.rf] = el.value; save();
+  p[el.dataset.rf] = el.value; saveSoon();
 }, true);
 document.addEventListener('change', function (e) {
   var el = e.target; if (!el.dataset || !el.dataset.rf) return;

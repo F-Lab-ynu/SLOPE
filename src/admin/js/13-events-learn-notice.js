@@ -41,7 +41,7 @@ function evMigrate() {
 // 学ぶの編集欄：同じ項目をそのまま編集
 document.addEventListener('input', function (e) {
   var el = e.target; if (!el.dataset || !el.dataset.ce || S.view !== 'tracks') return; var f = p2Get(UI.psel); if (!f || f.n.k !== 'e') return; var c = evCal(f.n.ref); if (!c) return;
-  var k = el.dataset.ce; c[k] = el.value; evSync(); save();
+  var k = el.dataset.ce; c[k] = el.value; evSync(); saveSoon();
   if (k === 'title') { var r = document.querySelector('.p2r[data-p2="' + f.n.id + '"] .p2n'); if (r) r.textContent = el.value; }
 }, true);
 document.addEventListener('change', function (e) {
