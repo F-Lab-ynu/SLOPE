@@ -1,4 +1,5 @@
 # レベル（印を付けたイベントの出席）と確認問題（全問正解で単元達成）
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from browser import chrome
 import asyncio, json, sys, os
 sys.argv = ['x']
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 't_member.py')).read()
@@ -15,7 +16,7 @@ SEED['items'] += [{'id': 'program', 'kind': 'program', 'data': {'v2': V2}, 'stat
   {'id': 'cM', 'kind': 'cal', 'data': {'title': 'MIRA', 'date': '2026-11-10', 'state': 'pub', 'att': []}, 'state': 'ok', 'pos': 0, 'author': A, 'created_at': '2026-11-01T00:00:00Z'}]
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await p.chromium.launch(**chrome())
         errs = []
         pg = await page_as(b, B, {'width': 390, 'height': 844}, errs)
         await pg.evaluate("document.querySelector('#stage button[aria-label=\"マイページ\"]').click()"); await pg.wait_for_timeout(400)

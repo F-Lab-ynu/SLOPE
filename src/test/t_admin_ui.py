@@ -1,4 +1,5 @@
 # 運営画面（サンプルデータ）：日付のカレンダー・出席・外部告知の編集
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from browser import chrome
 import asyncio, http.server, threading, functools, sys, os, re
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -8,7 +9,7 @@ srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(http.s
 threading.Thread(target=srv.serve_forever, daemon=True).start(); P = srv.server_address[1]
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(); errs = []
+        b = await p.chromium.launch(**chrome()); errs = []
         for w, touch in [(1440, False), (390, True)]:
             ctx = await b.new_context(viewport=dict(width=w, height=900), has_touch=touch)
             pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -67,9 +68,10 @@ async def main():
             # 告知のダイアログ：学ぶに出すを切って保存
             await pg.evaluate("document.querySelector('[data-act=go][data-view=notices]').click()"); await pg.wait_for_timeout(300)
             await pg.click('.utabs button[data-v=ev]'); await pg.wait_for_timeout(300)
-            await pg.evaluate("[...document.querySelectorAll('.evr[data-calid]')].find(r=>r.querySelector('.evn b').firstChild.textContent==='MIRA').querySelector('[data-act=calItem]').click()"); await pg.wait_for_timeout(300)
+            # 「学ぶに出す」の札が付いている行を選ぶ（サンプルの日付が過ぎると MIRA が一覧から外れるため、名前では選ばない）
+            cid = await pg.evaluate("(()=>{ const r=[...document.querySelectorAll('.evr[data-calid]')].find(r=>r.querySelector('.evtag:not(.wkt)')); r.querySelector('[data-act=calItem]').click(); return r.dataset.calid; })()"); await pg.wait_for_timeout(300)
             await pg.click('.opt:has(#cG)'); await pg.click('[data-act=calSave]'); await pg.wait_for_timeout(400)
-            print(w, 'learn tag gone:', await pg.evaluate("![...document.querySelectorAll('.evr[data-calid]')].find(r=>r.querySelector('.evn b').firstChild.textContent==='MIRA').querySelector('.evtag:not(.wkt)')"))
+            print(w, 'learn tag gone:', await pg.evaluate("(cid)=>!document.querySelector('.evr[data-calid=\"'+cid+'\"] .evtag:not(.wkt)')", cid))
             # 外部告知：ペンで編集ダイアログ
             await pg.evaluate("document.querySelector('[data-act=go][data-view=notices]').click()"); await pg.wait_for_timeout(300)
             await pg.click('.utabs button[data-v=list]'); await pg.wait_for_timeout(300)

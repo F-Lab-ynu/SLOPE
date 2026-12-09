@@ -1,5 +1,6 @@
 # 運営画面（サンプルデータ）を決まった手順で触り、各段階のHTMLを保存する。直す前と後で比べる
 # 使い方：python3 src/test/snap_admin.py <保存先>   （SHOT=1 で画面の画像も、STEPS=40 で1画面あたりの手数）
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from browser import chrome
 import asyncio, http.server, threading, functools, sys, os, hashlib, re, json
 from playwright.async_api import async_playwright
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -23,7 +24,7 @@ CAND = """(()=>{ const sel='button,[data-act],[role=button],[role=tab],.fcard,.g
   window.__C=out; return out.length; })()"""
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(); errs = []; n = 0; covs = []
+        b = await p.chromium.launch(**chrome()); errs = []; n = 0; covs = []
         for vp in [dict(width=1440, height=900), dict(width=390, height=844)]:
             ctx = await b.new_context(viewport=vp); await ctx.add_init_script(INIT)
             pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))

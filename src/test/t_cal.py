@@ -1,4 +1,5 @@
 # カレンダーの購読：マイページを開くと合い言葉ができ、iPhone・Google のリンクに入る。予定のカードに「カレンダーに追加」
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from browser import chrome
 import asyncio, json, sys, os
 src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 't_member.py')).read()
 exec(src[:src.index('async def main():')])
@@ -8,7 +9,7 @@ SEED['items'].append({'id': 'c9', 'kind': 'cal', 'data': {'title': '定例会', 
 SEED['cal_tokens'] = []
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await p.chromium.launch(**chrome())
         errs = []
         pg = await page_as(b, B, {'width': 390, 'height': 844}, errs)
         await pg.evaluate("document.querySelector('#stage button[aria-label=\"マイページ\"]').click()"); await pg.wait_for_timeout(800)

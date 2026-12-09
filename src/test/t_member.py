@@ -1,3 +1,4 @@
+import sys as _s, os as _o; _s.path.insert(0, _o.path.dirname(_o.path.abspath(__file__))); from browser import chrome
 import asyncio, json, http.server, threading, functools
 from playwright.async_api import async_playwright
 import os
@@ -37,7 +38,7 @@ def db(pg, k): return pg.evaluate(f"JSON.parse(localStorage.getItem('__fakedb'))
 
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--no-sandbox'])
+        b = await p.chromium.launch(**chrome())
         errs = []
         pg = await page_as(b, None, {'width': 390, 'height': 844}, errs)
         print('login gate:', await pg.locator('#mgate #gLogin').count()); await pg.screenshot(path='/tmp/m0.png')
