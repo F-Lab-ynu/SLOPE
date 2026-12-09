@@ -224,7 +224,7 @@
   async function load() {
     var res = await Promise.all([
       sb.from('profiles').select('*'),
-      sb.from('items').select('*').order('created_at', { ascending: false }),
+      sb.from('items').select('*').neq('kind', 'patch').order('created_at', { ascending: false }), // 更新履歴（patch）は運営画面だけで使うので読まない
       sb.from('reactions').select('item_id,kind,user_id'),
       sb.from('nodes').select('id,parent_id,title,kind,announce,unit,who,team,start_date,end_date,done,data'),
       sb.from('notifications').select('*').eq('to_id', DB.me).order('created_at', { ascending: false }).limit(30)
@@ -294,7 +294,10 @@
     gate(null); if ((/[?&]tab=learn/.test(location.search) || /^#learn/.test(location.hash)) && window.__comp) window.__comp.setState({ tab: 'learn', sub: null }); bump(); window.__track('open'); window.__track('home');
     document.addEventListener('visibilitychange', function () { if (!document.hidden) window.__track('open'); });
     sb.channel('slope-member')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, reload)
+      // 更新履歴（patch）の変更では読み直さない。削除は replica identity が full でないと絞り込めないので、絞らずに受け取る
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'items', filter: 'kind=neq.patch' }, reload)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'items', filter: 'kind=neq.patch' }, reload)
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'items' }, reload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'reactions' }, reload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'nodes' }, reload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles' }, reload)
