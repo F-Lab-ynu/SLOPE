@@ -2089,3 +2089,7 @@ body.stkdrag,body.stkdrag *{user-select:none !important;-webkit-user-select:none
 .sitefoot .btn.danger{background:transparent;border-color:#FCA5A5;color:#B91C1C}.sitefoot .btn.danger:hover{background:#FEF2F2}
 .sitefoot{display:flex;gap:8px;justify-content:space-between;padding-top:8px;border-top:1px solid var(--line)}
 @media (max-width:760px){ .sr{min-height:60px} .sitethw{flex-direction:column;align-items:stretch} .sitethb{align-items:stretch} .sitethb .btn{align-self:flex-start} .siteth{width:100%;max-width:320px} .sr .rmore{opacity:1} .p2bar .p2seg{margin-left:-4px} }
+
+/* 外部サイトの追加：パソコンは一覧の上、スマホは右下に浮いた＋ */
+#sitefab{display:none}
+@media (max-width:760px){ #sitefab{display:flex} .p2tb .sitebar{display:none} }
